@@ -141,3 +141,64 @@ describe('Binance public realtime candles', () => {
     unsubscribe()
   })
 })
+
+describe('Kraken public realtime candles', () => {
+  it('subscribes to XBT/USD OHLC and maps Kraken interval updates', () => {
+    vi.stubGlobal('WebSocket', FakeWebSocket)
+    const onBar = vi.fn()
+    const onStatus = vi.fn()
+    const unsubscribe = subscribeCryptoBars(
+      'KRAKEN',
+      { ...request, symbol: 'XBT/USD', exchange: 'KRAKEN', interval: '5m' },
+      new Date().toISOString().slice(0, 10),
+      onBar,
+      onStatus,
+    )
+    const socket = FakeWebSocket.instances[0]
+
+    expect(socket.url).toBe('wss://ws.kraken.com')
+    socket.open()
+    expect(JSON.parse(socket.sent[0])).toEqual({
+      event: 'subscribe',
+      pair: ['XBT/USD'],
+      subscription: { name: 'ohlc', interval: 5 },
+    })
+
+    socket.message(JSON.stringify([
+      42,
+      ['1795651200', '1795651500', '90000', '91000', '89500', '90500', '90200', '12.5', 200],
+      'ohlc-5',
+      'XBT/USD',
+    ]))
+    expect(onBar).toHaveBeenCalledWith({
+      time: 1795651200,
+      open: 90000,
+      high: 91000,
+      low: 89500,
+      close: 90500,
+      volume: 12.5,
+    })
+    expect(onStatus).toHaveBeenLastCalledWith(expect.objectContaining({ state: 'live' }))
+    unsubscribe()
+    expect(socket.closeCalls).toBe(1)
+  })
+
+  it('does not start unsupported Kraken intervals', () => {
+    vi.stubGlobal('WebSocket', FakeWebSocket)
+    const onStatus = vi.fn()
+    const unsubscribe = subscribeCryptoBars(
+      'KRAKEN',
+      { ...request, symbol: 'XBT/USD', exchange: 'KRAKEN', interval: '3m' },
+      new Date().toISOString().slice(0, 10),
+      vi.fn(),
+      onStatus,
+    )
+    expect(FakeWebSocket.instances).toHaveLength(0)
+    expect(onStatus).toHaveBeenLastCalledWith(expect.objectContaining({
+      state: 'disconnected',
+      message: 'Kraken does not stream the 3m interval',
+    }))
+    unsubscribe()
+  })
+})
+
