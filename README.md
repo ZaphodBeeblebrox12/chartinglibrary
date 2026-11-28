@@ -15,7 +15,7 @@ A standalone, local-first, TradingView-style charting workstation for TradeThesi
 - **Options:** expiry-aware CE/PE historical LTP observations, strike and expiry selection, latest option-chain analytics and live option metrics from the existing Options Dashboard state broadcast.
 - **Configured Indian cash equities:** history and live candles for instruments configured/tracked by the Options Dashboard.
 - **Configured MCX futures:** front-month futures instruments only, with MCX session handling. These are not commodity spot benchmarks.
-- **Bitcoin spot:** BTC/USDT from Binance and OKX, with venue-specific historical OHLCV and public live candlestick streams.
+- **Crypto spot:** BTC/USDT from Binance and OKX, plus BTC/USD (Kraken's XBT/USD pair), with venue-specific historical OHLCV and public live candlestick streams. Kraken public OHLC history is limited to 720 candles per interval; deeper archive import is not automatic.
 - **Global markets:** Biquote symbol catalogue, historical indicative OHLC and SignalR live candles for supported Forex, commodity, crypto, index and stock/CFD instruments.
 
 The configured cash and MCX lists depend on the instruments enabled in the Options Dashboard. The Biquote catalogue and provider availability depend on the public provider being reachable.
@@ -36,7 +36,7 @@ No broker credentials belong in the chart frontend. Charts does not create anoth
 - **Data backend:** existing Options Dashboard FastAPI service (http://127.0.0.1:8000)
 - **Database:** the SQLite database opened by the Options Dashboard backend, optionally redirected with TRADETHESIS_DB_PATH
 - **Indian-market realtime:** existing backend /ws; no separate Angel One session
-- **Crypto history:** backend REST adapters for public Binance/OKX market data
+- **Crypto history:** backend REST adapters for public Binance, OKX and Kraken market data (Kraken BTC/USD; 720-candle REST window)
 - **Crypto realtime:** browser subscriptions to the selected exchange's public candlestick WebSocket
 - **Global market data:** Biquote public history and SignalR hub
 
