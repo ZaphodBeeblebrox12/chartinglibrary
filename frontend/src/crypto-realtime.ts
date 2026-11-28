@@ -8,6 +8,15 @@ import type { CryptoExchange } from './api'
 import type { RealtimeStatus } from './realtime'
 
 const BINANCE_INTERVALS = new Set(['1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '1d'])
+const KRAKEN_INTERVALS: Record<string, number> = {
+  '1m': 1,
+  '5m': 5,
+  '15m': 15,
+  '30m': 30,
+  '1h': 60,
+  '4h': 240,
+  '1d': 1440,
+}
 const OKX_CHANNELS: Record<string, string> = {
   '1m': 'candle1m',
   '3m': 'candle3m',
@@ -68,6 +77,11 @@ export function subscribeCryptoBars(
     status(onStatus, 'disconnected', `OKX does not stream the ${interval} interval`)
     return noSubscription()
   }
+  const krakenInterval = KRAKEN_INTERVALS[interval]
+  if (exchange === 'KRAKEN' && !krakenInterval) {
+    status(onStatus, 'disconnected', `Kraken does not stream the ${interval} interval`)
+    return noSubscription()
+  }
 
   let stopped = false
   let socket: WebSocket | null = null
@@ -83,8 +97,10 @@ export function subscribeCryptoBars(
     status(onStatus, retryCount === 0 ? 'connecting' : 'reconnecting')
     const url = exchange === 'BINANCE'
       ? `wss://data-stream.binance.vision/ws/btcusdt@kline_${interval}`
-      // OKX retired public port 8443 in October 2026; use default TLS port 443.
-      : 'wss://ws.okx.com/ws/v5/business'
+      : exchange === 'OKX'
+        // OKX retired public port 8443 in October 2026; use default TLS port 443.
+        ? 'wss://ws.okx.com/ws/v5/business'
+        : 'wss://ws.kraken.com'
 
     try {
       socket = new WebSocket(url)
@@ -119,6 +135,19 @@ export function subscribeCryptoBars(
             socket.send('ping')
           }
         }, 5_000)
+      } else if (exchange === 'KRAKEN') {
+        lastMessageAt = Date.now()
+        socket?.send(JSON.stringify({
+          event: 'subscribe',
+          pair: ['XBT/USD'],
+          subscription: { name: 'ohlc', interval: krakenInterval },
+        }))
+        if (heartbeatTimer !== undefined) clearInterval(heartbeatTimer)
+        // Kraken sends public-feed heartbeats even when no trades occur.
+        heartbeatTimer = setInterval(() => {
+          if (stopped || !socket || socket.readyState !== WebSocket.OPEN) return
+          if (Date.now() - lastMessageAt >= 30_000) socket.close()
+        }, 10_000)
       }
     }
 
@@ -136,6 +165,32 @@ export function subscribeCryptoBars(
         }
         // Any exchange response proves the connection is alive.
         lastPingAt = 0
+      }
+      if (exchange === 'KRAKEN') {
+        lastMessageAt = Date.now()
+        try {
+          const payload: unknown = JSON.parse(event.data)
+          if (Array.isArray(payload) && Array.isArray(payload[1])) {
+            const candle = payload[1] as unknown[]
+            const intervalSeconds = Number(krakenInterval) * 60
+            const bar: Bar = {
+              // Kraken sends interval end time; chart bars are timestamped at start.
+              time: Math.floor(Number(candle[1]) - intervalSeconds),
+              open: Number(candle[2]),
+              high: Number(candle[3]),
+              low: Number(candle[4]),
+              close: Number(candle[5]),
+              volume: Number(candle[7]),
+            }
+            if ([bar.time, bar.open, bar.high, bar.low, bar.close, bar.volume].every(Number.isFinite)) {
+              status(onStatus, 'live')
+              onBar(bar)
+            }
+          }
+        } catch {
+          // Ignore subscription acknowledgements and heartbeat metadata.
+        }
+        return
       }
       try {
         const payload = JSON.parse(event.data) as Record<string, unknown>
