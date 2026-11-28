@@ -13,7 +13,7 @@ Updated after merging the multi-market workstation and its companion Options Das
 | Appearance | Light and dark themes |
 | Indian market history | Existing Options Dashboard SQLite and FastAPI API |
 | Indian market realtime | Existing Options Dashboard /ws broadcast |
-| Crypto | Public Binance and OKX BTC/USDT spot endpoints |
+| Crypto | Public Binance/OKX BTC/USDT and Kraken BTC/USD spot endpoints |
 | Global markets | Biquote public indicative market-data API and SignalR |
 | Broker connectivity | No second Angel One login or WebSocket |
 | Order execution | Not supported |
@@ -45,6 +45,7 @@ Charts is an independent frontend. It can use the Options Dashboard backend as a
 
 ### Global and crypto markets
 - Binance and OKX BTC/USDT historical REST candles and public live candle streams remain separate venue-specific series.
+- Kraken BTC/USD (exchange pair XBT/USD) uses its public REST OHLC endpoint and unauthenticated OHLC WebSocket feed. REST returns at most 720 candles per interval; deeper history requires a separate downloadable OHLCVT archive import.
 - Biquote symbol catalogue, indicative historical OHLC and SignalR live candle subscription are implemented for supported asset classes. This feed is not guaranteed executable pricing; volume is provider tick volume.
 - Selected historical sessions do not retain a live subscription.
 
