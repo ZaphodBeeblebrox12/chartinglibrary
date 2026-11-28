@@ -117,7 +117,14 @@ Historical rows created before expiry persistence have no reliable expiry identi
 - do not describe the series as one exact option contract;
 - do not backfill unless a separately archived, authoritative expiry record exists.
 
-## 6. LTP and candle mapping
+## 6. Public crypto candle sources
+
+- Binance and OKX chart BTC/USDT; Kraken charts BTC/USD (exchange symbol XBT/USD). These are different quote markets and must retain separate series keys, prices and volume.
+- Public Kraken market-data endpoints do not require account credentials.
+- Kraken REST OHLC returns a maximum of 720 candles per requested interval. Deep history is outside this adapter and requires importing Kraken's downloadable OHLCVT files.
+- Kraken native OHLC intervals supported by this adapter: 1m, 5m, 15m, 30m, 1h, 4h and 1d.
+
+## 7. LTP and candle mapping
 
 The source has sampled LTP, not trade-by-trade ticks.
 
