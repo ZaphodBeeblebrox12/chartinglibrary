@@ -178,11 +178,14 @@ export class TradeThesisDataFeed implements DataFeed {
     const selectedExpiry = option?.expiry ?? context.expiry
 
     if (isCrypto && !(exchange === 'KRAKEN' ? KRAKEN_INTERVALS : CRYPTO_INTERVALS).has(request.interval)) {
+      const supportedIntervals = exchange === 'KRAKEN'
+        ? Array.from(KRAKEN_INTERVALS)
+        : Array.from(CRYPTO_INTERVALS)
       context.onResult({
         source: 'unsupported',
         connection: 'unknown',
         label: 'Crypto timeframe not available',
-        detail: `The ${exchange} BTC/USDT spot adapter supports 1m, 3m, 5m, 15m, 30m, 1h, 2h, 4h and 1d.`,
+        detail: `${exchange} ${exchange === 'KRAKEN' ? 'BTC/USD' : 'BTC/USDT'} spot supports ${supportedIntervals.join(', ')}.`,
         barCount: 0,
       })
       return []
@@ -235,13 +238,14 @@ export class TradeThesisDataFeed implements DataFeed {
       if (isCrypto) {
         const rows = await fetchCryptoCandles(exchange, request.interval, selectedDate, request.signal)
         const bars = mapCryptoCandles(rows)
+        const pairLabel = exchange === 'KRAKEN' ? 'BTC/USD' : 'BTC/USDT'
         context.onResult({
           source: bars.length ? 'exchange-crypto' : 'empty',
           connection: 'connected',
-          label: bars.length ? `${exchange} SPOT · BTC/USDT` : `No BTC/USDT candles on ${selectedDate} UTC`,
+          label: bars.length ? `${exchange} SPOT · ${pairLabel}` : `No ${pairLabel} candles on ${selectedDate} UTC`,
           detail: bars.length
             ? `Public ${exchange} spot OHLCV · UTC timestamps · ${bars.length} candles`
-            : `No ${exchange} BTC/USDT observations were returned for ${selectedDate} UTC.`,
+            : `No ${exchange} ${pairLabel} observations were returned for ${selectedDate} UTC.`,
           barCount: bars.length,
           latest: bars.length ? {
             timestamp: new Date(bars[bars.length - 1].time * 1000).toISOString(),
