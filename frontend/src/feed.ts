@@ -74,6 +74,7 @@ function dateFromScope(value: string | undefined, fallback: string): string {
 
 const UNDERLYING_INTERVALS: ReadonlySet<string> = new Set(['1m', '5m', '15m', '30m', '1h', '4h', '1d'])
 const CRYPTO_INTERVALS: ReadonlySet<string> = new Set(['1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '1d'])
+const KRAKEN_INTERVALS: ReadonlySet<string> = new Set(['1m', '5m', '15m', '30m', '1h', '4h', '1d'])
 
 function exchangeForIndex(index: IndexName, option: boolean): string {
   if (option) return index === 'NIFTY' ? 'NFO' : 'BFO'
@@ -121,7 +122,7 @@ export class TradeThesisDataFeed implements DataFeed {
       const context = this.getContext()
       const exchange = request.exchange.toUpperCase()
       const onMetricBar = metricHistoryHandler(context, onBar)
-      if (exchange === 'BINANCE' || exchange === 'OKX') {
+      if (exchange === 'BINANCE' || exchange === 'OKX' || exchange === 'KRAKEN') {
         const selectedDate = dateFromScope(request.variant?.unit, context.date)
         return subscribeCryptoBars(
           exchange,
@@ -171,17 +172,20 @@ export class TradeThesisDataFeed implements DataFeed {
     const strike = option?.strike ?? context.strike
     const side = option?.side ?? context.side
     const exchange = request.exchange.toUpperCase()
-    const isCrypto = exchange === 'BINANCE' || exchange === 'OKX'
+    const isCrypto = exchange === 'BINANCE' || exchange === 'OKX' || exchange === 'KRAKEN'
     const isGlobal = exchange === 'BIQUOTE'
     const isOption = option !== undefined || exchange === 'NFO' || exchange === 'BFO'
     const selectedExpiry = option?.expiry ?? context.expiry
 
-    if (isCrypto && !CRYPTO_INTERVALS.has(request.interval)) {
+    if (isCrypto && !(exchange === 'KRAKEN' ? KRAKEN_INTERVALS : CRYPTO_INTERVALS).has(request.interval)) {
+      const supportedIntervals = exchange === 'KRAKEN'
+        ? Array.from(KRAKEN_INTERVALS)
+        : Array.from(CRYPTO_INTERVALS)
       context.onResult({
         source: 'unsupported',
         connection: 'unknown',
         label: 'Crypto timeframe not available',
-        detail: `The ${exchange} BTC/USDT spot adapter supports 1m, 3m, 5m, 15m, 30m, 1h, 2h, 4h and 1d.`,
+        detail: `${exchange} ${exchange === 'KRAKEN' ? 'BTC/USD' : 'BTC/USDT'} spot supports ${supportedIntervals.join(', ')}.`,
         barCount: 0,
       })
       return []
@@ -234,13 +238,14 @@ export class TradeThesisDataFeed implements DataFeed {
       if (isCrypto) {
         const rows = await fetchCryptoCandles(exchange, request.interval, selectedDate, request.signal)
         const bars = mapCryptoCandles(rows)
+        const pairLabel = exchange === 'KRAKEN' ? 'BTC/USD' : 'BTC/USDT'
         context.onResult({
           source: bars.length ? 'exchange-crypto' : 'empty',
           connection: 'connected',
-          label: bars.length ? `${exchange} SPOT · BTC/USDT` : `No BTC/USDT candles on ${selectedDate} UTC`,
+          label: bars.length ? `${exchange} SPOT · ${pairLabel}` : `No ${pairLabel} candles on ${selectedDate} UTC`,
           detail: bars.length
             ? `Public ${exchange} spot OHLCV · UTC timestamps · ${bars.length} candles`
-            : `No ${exchange} BTC/USDT observations were returned for ${selectedDate} UTC.`,
+            : `No ${exchange} ${pairLabel} observations were returned for ${selectedDate} UTC.`,
           barCount: bars.length,
           latest: bars.length ? {
             timestamp: new Date(bars[bars.length - 1].time * 1000).toISOString(),
@@ -343,6 +348,7 @@ export class TradeThesisDataFeed implements DataFeed {
       { symbol: 'SENSEX', exchange: 'BSE', name: 'BSE SENSEX', assetClass: 'Index' },
       { symbol: 'BTCUSDT', exchange: 'BINANCE', name: 'BTC/USDT · Binance Spot', assetClass: 'Crypto' },
       { symbol: 'BTC-USDT', exchange: 'OKX', name: 'BTC/USDT · OKX Spot', assetClass: 'Crypto' },
+      { symbol: 'XBT/USD', exchange: 'KRAKEN', name: 'BTC/USD · Kraken Spot', assetClass: 'Crypto' },
       ...(context.cashInstruments ?? []).map(item => ({
         symbol: item.name,
         exchange: item.exchange,

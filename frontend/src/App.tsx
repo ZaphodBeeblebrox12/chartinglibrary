@@ -113,7 +113,9 @@ function exchangeFor(index: IndexName, option: boolean): string {
 }
 
 function cryptoSymbol(exchange: CryptoExchange): string {
-  return exchange === 'BINANCE' ? 'BTCUSDT' : 'BTC-USDT'
+  if (exchange === 'BINANCE') return 'BTCUSDT'
+  if (exchange === 'OKX') return 'BTC-USDT'
+  return 'XBT/USD'
 }
 
 function dateFromVariant(unit: string | undefined): string | undefined {
@@ -413,10 +415,9 @@ export default function App() {
         const activeSymbol = gridRef.current?.active().widget.symbol() ?? initialSymbol
         const option = parseOptionSymbol(activeSymbol) !== undefined
         if (option) return code === '1m'
+        if (exchange === 'KRAKEN') return ['1m', '5m', '15m', '30m', '1h', '4h', '1d'].includes(code)
         if (exchange === 'BINANCE' || exchange === 'OKX') {
-          const allowed = exchange === 'BINANCE'
-            ? ['1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '1d']
-            : ['1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '1d']
+          const allowed = ['1m', '3m', '5m', '15m', '30m', '1h', '2h', '4h', '1d']
           return allowed.includes(code)
         }
         if (exchange === 'BIQUOTE') return ['1m', '5m', '15m', '30m', '1h', '4h', '1d'].includes(code)
@@ -458,9 +459,9 @@ export default function App() {
         setMarket('INDEX'); setMode('option'); setIndex(contract.index)
         setStrike(contract.strike); setSide(contract.side)
         if (contract.expiry) setExpiry(contract.expiry)
-      } else if (exchange === 'BINANCE' || exchange === 'OKX' || symbol === 'BTCUSDT' || symbol === 'BTC-USDT') {
+      } else if (exchange === 'BINANCE' || exchange === 'OKX' || exchange === 'KRAKEN' || symbol === 'BTCUSDT' || symbol === 'BTC-USDT' || symbol === 'XBT/USD') {
         setMarket('BTC'); setMode('underlying')
-        setCryptoExchange(exchange === 'OKX' ? 'OKX' : 'BINANCE')
+        setCryptoExchange(exchange === 'KRAKEN' ? 'KRAKEN' : exchange === 'OKX' ? 'OKX' : 'BINANCE')
       } else if (exchange === 'BIQUOTE') {
         setMarket('GLOBAL'); setMode('underlying')
         setGlobalSymbol(symbol)
@@ -706,7 +707,7 @@ export default function App() {
       item.description.toLowerCase().includes(globalSearch.toLowerCase()))
   ).slice(0, 250)
   const providerLabel = market === 'BTC'
-    ? (cryptoExchange === 'BINANCE' ? 'BINANCE SPOT' : 'OKX SPOT')
+    ? (cryptoExchange === 'BINANCE' ? 'BINANCE SPOT' : cryptoExchange === 'OKX' ? 'OKX SPOT' : 'KRAKEN SPOT')
     : market === 'GLOBAL' ? 'BIQUOTE GLOBAL DATA'
       : market === 'COMMODITY' ? 'MCX FUTURES DATABASE'
         : market === 'STOCK' ? 'CASH DATABASE' : 'DATABASE CONNECTED'
@@ -852,6 +853,7 @@ export default function App() {
               onChange={(event) => chooseCrypto(event.target.value as CryptoExchange)}>
               <option value="BINANCE">Binance</option>
               <option value="OKX">OKX</option>
+              <option value="KRAKEN">Kraken</option>
             </select>
           </label>
         </>}

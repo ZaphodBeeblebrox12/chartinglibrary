@@ -92,15 +92,17 @@ These selectors show instruments configured/tracked by the Options Dashboard; th
 - Verify the MCX session start/close behaviour for that symbol and selected timeframe.
 - Confirm missing configuration or missing candle history is reported as unavailable/empty, not replaced with synthetic prices.
 
-## 8. Verify Bitcoin spot — Binance and OKX
+## 8. Verify Bitcoin spot — Binance, OKX and Kraken
 
 - Select BTC and Binance. Confirm historical BTC/USDT candles load for the selected UTC date, with exchange-reported spot volume.
 - Select the current UTC date and check that the Binance public candle stream becomes live after receiving updates.
 - Switch to OKX and confirm the exchange label and series both change to OKX.
 - Check that the OKX connection stays live through multiple heartbeat intervals.
 - Select an older UTC date and confirm the live subscription pauses while historical candles remain visible.
-- Compare Binance and OKX only as separate venue-specific markets; do not expect identical price or volume.
-- No exchange API key is required for these public market-data endpoints.
+- Switch to Kraken and confirm the displayed pair is BTC/USD (Kraken symbol XBT/USD), not BTC/USDT; keep its price and volume separate from Binance/OKX.
+- Verify Kraken's public OHLC WebSocket reaches live state and reconnects after a dropped connection.
+- Kraken REST OHLC returns up to 720 candles per interval. For 1m this is about 12 hours; older/deeper history requires a separate downloadable OHLCVT archive import and is not automatic.
+- No API key is required for Binance, OKX or Kraken public market-data endpoints.
 
 ## 9. Verify Biquote global markets
 
@@ -148,4 +150,4 @@ Useful commands:
 
 The chart PR CI passed TypeScript, unit tests, production build and all five Playwright browser smoke tests. The Options Dashboard PR CI passed backend compilation/unit tests, frontend typecheck/build and replay/freshness regression tests.
 
-Those automated tests do not connect to your copied SQLite file, Windows environment, live Angel One session, Binance/OKX sockets or Biquote provider. The checks above are still required before declaring the complete local integration verified.
+Those automated tests do not connect to your copied SQLite file, Windows environment, live Angel One session, Binance/OKX/Kraken sockets or Biquote provider. The checks above are still required before declaring the complete local integration verified.
