@@ -55,7 +55,9 @@ describe('chart data-series identity', () => {
   it('isolates the two crypto exchanges', () => {
     const binance: FeedContext = { ...base, market: 'BTC', cryptoExchange: 'BINANCE' }
     const okx: FeedContext = { ...base, market: 'BTC', cryptoExchange: 'OKX' }
+    const kraken: FeedContext = { ...base, market: 'BTC', cryptoExchange: 'KRAKEN' }
     expect(feedScopeKey(binance)).toBe('2026-11-26|BTC-BINANCE')
     expect(feedScopeKey(okx)).toBe('2026-11-26|BTC-OKX')
+    expect(feedScopeKey(kraken)).toBe('2026-11-26|BTC-KRAKEN')
   })
 })
