@@ -1,6 +1,6 @@
 export type IndexName = 'NIFTY' | 'SENSEX'
 export type OptionSide = 'CE' | 'PE'
-export type CryptoExchange = 'BINANCE' | 'OKX'
+export type CryptoExchange = 'BINANCE' | 'OKX' | 'KRAKEN'
 
 export interface TrackedCashInstrument {
   name: string
