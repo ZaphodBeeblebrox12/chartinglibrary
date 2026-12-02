@@ -30,6 +30,7 @@ import { DrawingManagerPanel } from './drawing-manager'
 import { ChartStudiesPanel } from './chart-studies'
 import { ReplayPanel } from './replay-panel'
 import { ResearchPanel, restoreCustomStudies } from './research-panel'
+import { MarketScreenerPanel } from './market-screener'
 import type { OptionMetrics } from './data'
 
 type Mode = 'underlying' | 'option'
@@ -1063,6 +1064,18 @@ export default function App() {
             revision={dataRevision}
           />
         )}
+        <MarketScreenerPanel
+          cashInstruments={cashInstruments}
+          globalInstruments={globalInstruments}
+          dateIST={todayIST()}
+          dateUTC={todayUTC()}
+          onSelect={candidate => {
+            if (candidate.kind === 'INDEX') chooseUnderlying(candidate.symbol as IndexName)
+            else if (candidate.kind === 'STOCK' || candidate.kind === 'COMMODITY') chooseTrackedInstrument(candidate.symbol)
+            else if (candidate.kind === 'GLOBAL') chooseGlobalInstrument(candidate.symbol)
+            else chooseCrypto('BINANCE')
+          }}
+        />
         <ChartAlertsPanel symbol={currentSymbol} metrics={latest} />
         <div className="chart-footnote">
           <span>TRADETHESIS CHARTING ENGINE</span>
