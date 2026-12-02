@@ -24,6 +24,14 @@ import { fetchBiquoteCandles, subscribeBiquoteBars } from './global-market'
 
 export type FeedSource = 'database-underlying' | 'database-options' | 'exchange-crypto' | 'global-market' | 'demo' | 'empty' | 'unsupported'
 
+const replayPausedFeeds = new Set<string>()
+
+export function setFeedReplayPaused(feedId: string, paused: boolean): void {
+  if (!feedId) return
+  if (paused) replayPausedFeeds.add(feedId)
+  else replayPausedFeeds.delete(feedId)
+}
+
 export interface FeedResult {
   source: FeedSource
   connection: 'connected' | 'offline' | 'unknown'
@@ -40,6 +48,8 @@ export interface FeedContext {
   globalSymbol: string
   cashInstruments?: TrackedCashInstrument[]
   globalInstruments?: GlobalMarketInstrument[]
+  /** Stable grid-cell id; replay can pause writes for exactly this chart. */
+  feedId?: string
   mode: 'underlying' | 'option'
   cryptoExchange: CryptoExchange
   index: IndexName
@@ -86,6 +96,7 @@ function metricHistoryHandler(
 ): (bar: Bar, meta?: LiveBarMeta) => void {
   const rolling: Bar[] = []
   return (bar, meta) => {
+    if (context.feedId && replayPausedFeeds.has(context.feedId)) return
     const last = rolling[rolling.length - 1]
     if (last && last.time === bar.time) rolling[rolling.length - 1] = bar
     else rolling.push(bar)
