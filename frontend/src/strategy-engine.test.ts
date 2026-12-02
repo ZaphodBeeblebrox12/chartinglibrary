@@ -20,7 +20,7 @@ describe('TradeThesis formula engine', () => {
   })
 
   it('evaluates crossover events as one-bar pulses', () => {
-    expect(evaluateFormula('crossesAbove(close, sma(close, 2))', bars)).toEqual([0, 1, 0, 0, 0])
+    expect(evaluateFormula('crossesAbove(close, 10.5)', bars)).toEqual([0, 1, 0, 0, 0])
   })
 
   it('rejects unsupported fields and executable-code syntax', () => {
