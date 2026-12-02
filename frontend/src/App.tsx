@@ -704,6 +704,13 @@ export default function App() {
         : mode === 'option'
           ? optionSymbol(index, strike, side, expiry)
           : index
+  const currentExchange = market === 'BTC' ? cryptoExchange
+    : market === 'GLOBAL' ? 'BIQUOTE'
+      : market === 'COMMODITY' ? 'MCX'
+        : market === 'STOCK' ? selectedCashExchange
+          : mode === 'option' ? (index === 'NIFTY' ? 'NFO' : 'BFO')
+            : index === 'NIFTY' ? 'NSE' : 'BSE'
+  const serverAlertSupported = mode === 'underlying' && ['NSE', 'BSE', 'MCX'].includes(currentExchange)
   const tone = feed?.source === 'demo' ? 'warning'
     : feed?.source === 'empty' || feed?.source === 'unsupported' ? 'muted' : 'positive'
   const today = market === 'BTC' || market === 'GLOBAL' ? todayUTC() : todayIST()
@@ -1076,7 +1083,7 @@ export default function App() {
             else chooseCrypto('BINANCE')
           }}
         />
-        <ChartAlertsPanel symbol={currentSymbol} metrics={latest} />
+        <ChartAlertsPanel symbol={currentSymbol} metrics={latest} exchange={currentExchange} serverSupported={serverAlertSupported} />
         <div className="chart-footnote">
           <span>TRADETHESIS CHARTING ENGINE</span>
           <span>{message}</span>
