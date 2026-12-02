@@ -1108,3 +1108,6 @@ button:disabled { cursor: not-allowed; opacity: .45; }
   .chart-alert-history > div { grid-template-columns: 55px minmax(0,1fr); }
   .chart-alert-history > div span { grid-column: 2; }
 }
+
+.research-inline label:has(select) { max-width: 220px; }
+.research-inline select { min-width: 150px; }
