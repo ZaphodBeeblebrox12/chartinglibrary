@@ -1,4 +1,4 @@
-import { registerIndicator, type Bar, type Chart, type IndicatorDescriptor } from 'openalgo-charts'
+import { hasIndicator, registerIndicator, type Bar, type Chart, type IndicatorDescriptor } from 'openalgo-charts'
 import { useState } from 'react'
 import { compileFormula, runLongOnlyBacktest, type BacktestResult } from './strategy-engine'
 
@@ -73,6 +73,7 @@ function persistStrategy(strategy: SavedStrategy): void {
 }
 
 export function registerCustomStudy(study: SavedCustomStudy): void {
+  if (hasIndicator(study.id)) return
   const calculate = compileFormula(study.formula)
   const descriptor: IndicatorDescriptor = {
     id: study.id,
