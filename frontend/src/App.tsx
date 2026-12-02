@@ -27,6 +27,10 @@ import { OptionsDashboardRealtimeProvider } from './options-realtime'
 import { OptionAnalyticsPanel } from './analytics-panels'
 import { ChartAlertsPanel } from './chart-alerts'
 import { DrawingManagerPanel } from './drawing-manager'
+import { ChartStudiesPanel } from './chart-studies'
+import { ReplayPanel } from './replay-panel'
+import { ResearchPanel, restoreCustomStudies } from './research-panel'
+import { MarketScreenerPanel } from './market-screener'
 import type { OptionMetrics } from './data'
 
 type Mode = 'underlying' | 'option'
@@ -157,6 +161,8 @@ export default function App() {
   const [message, setMessage] = useState('Checking local data service')
   const [liveMetrics, setLiveMetrics] = useState<OptionMetrics | undefined>()
   const [drawRevision, setDrawRevision] = useState(0)
+  const [dataRevision, setDataRevision] = useState(0)
+  const [linkRevision, setLinkRevision] = useState(0)
   const [callHistory, setCallHistory] = useState<OptionHistoryPoint[]>([])
   const [putHistory, setPutHistory] = useState<OptionHistoryPoint[]>([])
   const [chain, setChain] = useState<OptionChainResponse | undefined>()
@@ -388,10 +394,12 @@ export default function App() {
             ? initial.selectedCashExchange
             : exchangeFor(initial.index, initial.mode === 'option')
 
+    restoreCustomStudies()
     const grid = createChartGrid(container, {
       feed: ({ id }) => new TradeThesisDataFeed(
         () => ({
           ...contextRef.current,
+          feedId: id,
           onResult: (result) => { if (gridRef.current?.active().id === id) onFeedResult(result) },
           onLiveStatus: (status) => { if (gridRef.current?.active().id === id) setRealtimeStatus(status) },
           onLiveMetrics: (metrics) => { if (gridRef.current?.active().id === id) mergeLiveMetrics(metrics) },
@@ -436,7 +444,7 @@ export default function App() {
       theme: initial.theme ?? 'light',
       chartType: initial.mode === 'option' ? 'line' : 'candlestick',
       preset: '1x1',
-      links: { crosshair: true, viewport: true },
+      links: { crosshair: true, viewport: true, drawings: false },
       toolbar: true,
       persist: 'tradethesis-chart-grid-v1',
       rail: true,
@@ -494,6 +502,7 @@ export default function App() {
         cell.widget.on('theme', ({ theme: next }) => { if (gridRef.current?.active().id === cell.id) setTheme(next) }),
         cell.widget.on('data', ({ bars, error }) => {
           if (gridRef.current?.active().id !== cell.id) return
+          setDataRevision(value => value + 1)
           if (error) setMessage(error)
           else if (bars > 0) setMessage('Chart history loaded')
         }),
@@ -513,6 +522,7 @@ export default function App() {
     attachAllCells()
     const offActive = grid.on('active', () => { attachAllCells(); syncActiveContext() })
     const offLayout = grid.on('layout', attachAllCells)
+    const offLinks = grid.on('links', () => setLinkRevision(value => value + 1))
 
     void grid.ready.then(() => {
       if (grid.isDestroyed) return
@@ -523,7 +533,7 @@ export default function App() {
       if (activePreset) setGridPreset(activePreset as ChartGridLayoutId)
     })
     return () => {
-      offActive(); offLayout()
+      offActive(); offLayout(); offLinks()
       for (const off of cellSubscriptions.current.values()) off.forEach(unsubscribe => unsubscribe())
       cellSubscriptions.current.clear()
       grid.destroy()
@@ -694,6 +704,13 @@ export default function App() {
         : mode === 'option'
           ? optionSymbol(index, strike, side, expiry)
           : index
+  const currentExchange = market === 'BTC' ? cryptoExchange
+    : market === 'GLOBAL' ? 'BIQUOTE'
+      : market === 'COMMODITY' ? 'MCX'
+        : market === 'STOCK' ? selectedCashExchange
+          : mode === 'option' ? (index === 'NIFTY' ? 'NFO' : 'BFO')
+            : index === 'NIFTY' ? 'NSE' : 'BSE'
+  const serverAlertSupported = mode === 'underlying' && ['NSE', 'BSE', 'MCX'].includes(currentExchange)
   const tone = feed?.source === 'demo' ? 'warning'
     : feed?.source === 'empty' || feed?.source === 'unsupported' ? 'muted' : 'positive'
   const today = market === 'BTC' || market === 'GLOBAL' ? todayUTC() : todayIST()
@@ -945,6 +962,21 @@ export default function App() {
             {Object.keys(workspaces).sort().map((name) => <option key={name} value={name}>{name}</option>)}
           </select>
           <button className="today-button" onClick={() => loadWorkspace(activeWorkspace)} disabled={!activeWorkspace}>Load</button>
+          <div className="chart-link-controls" aria-label="Chart synchronization controls">
+            {(['crosshair', 'viewport', 'symbol', 'interval', 'chartType', 'drawings'] as const).map(channel => {
+              const options = gridRef.current?.linkOptions()
+              const enabled = Boolean(options?.[channel])
+              const label = ({ crosshair: 'Cursor', viewport: 'Viewport', symbol: 'Symbol', interval: 'Timeframe', chartType: 'Type', drawings: 'Drawings' } as const)[channel]
+              return <button key={channel} type="button" className={enabled ? 'link-chip is-on' : 'link-chip'} aria-pressed={enabled}
+                onClick={() => {
+                  const grid = gridRef.current
+                  if (!grid) return
+                  grid.setLinks({ [channel]: !grid.linkOptions()[channel] })
+                  setLinkRevision(value => value + 1)
+                }}>{label}</button>
+            })}
+            <span className="sr-only">Link settings revision {linkRevision}</span>
+          </div>
         </div>
       </section>
 
@@ -996,6 +1028,22 @@ export default function App() {
             revision={drawRevision}
           />
         )}
+        {widgetReady && (
+          <ReplayPanel
+            chart={gridRef.current?.active().widget.chart}
+            bars={gridRef.current?.active().widget.chart.primaryBars() ?? []}
+            feedId={gridRef.current?.active().id ?? ''}
+          />
+        )}
+        {widgetReady && (
+          <ChartStudiesPanel
+            chart={gridRef.current?.active().widget.chart}
+            bars={gridRef.current?.active().widget.chart.primaryBars() ?? []}
+            revision={dataRevision}
+            market={market}
+            mode={mode}
+          />
+        )}
         {mode === 'option' && market === 'INDEX' && <div className="metrics-bar">
           <Metric label="LAST PREMIUM" value={fmt(latest?.ltp)} />
           <Metric label="OPEN INTEREST" value={fmtInt(latest?.oi)} />
@@ -1016,7 +1064,26 @@ export default function App() {
             showContractHistory={mode === 'option'}
           />
         )}
-        <ChartAlertsPanel symbol={currentSymbol} metrics={latest} />
+        {widgetReady && (
+          <ResearchPanel
+            chart={gridRef.current?.active().widget.chart}
+            bars={gridRef.current?.active().widget.chart.primaryBars() ?? []}
+            revision={dataRevision}
+          />
+        )}
+        <MarketScreenerPanel
+          cashInstruments={cashInstruments}
+          globalInstruments={globalInstruments}
+          dateIST={todayIST()}
+          dateUTC={todayUTC()}
+          onSelect={candidate => {
+            if (candidate.kind === 'INDEX') chooseUnderlying(candidate.symbol as IndexName)
+            else if (candidate.kind === 'STOCK' || candidate.kind === 'COMMODITY') chooseTrackedInstrument(candidate.symbol)
+            else if (candidate.kind === 'GLOBAL') chooseGlobalInstrument(candidate.symbol)
+            else chooseCrypto('BINANCE')
+          }}
+        />
+        <ChartAlertsPanel symbol={currentSymbol} metrics={latest} exchange={currentExchange} serverSupported={serverAlertSupported} />
         <div className="chart-footnote">
           <span>TRADETHESIS CHARTING ENGINE</span>
           <span>{message}</span>
