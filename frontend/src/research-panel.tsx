@@ -43,6 +43,35 @@ export function persistCustomStudy(study: SavedCustomStudy): void {
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify([...current, study].slice(-100)))
 }
 
+interface SavedStrategy {
+  id: string
+  name: string
+  entry: string
+  exit: string
+  savedAt: string
+}
+
+const STRATEGY_STORAGE_KEY = 'tradethesis-saved-strategies-v1'
+
+function readSavedStrategies(): SavedStrategy[] {
+  try {
+    const parsed: unknown = JSON.parse(window.localStorage.getItem(STRATEGY_STORAGE_KEY) ?? '[]')
+    if (!Array.isArray(parsed)) return []
+    return parsed.filter((item): item is SavedStrategy =>
+      Boolean(item) && typeof item === 'object'
+      && typeof (item as SavedStrategy).id === 'string'
+      && typeof (item as SavedStrategy).name === 'string'
+      && typeof (item as SavedStrategy).entry === 'string'
+      && typeof (item as SavedStrategy).exit === 'string',
+    ).slice(0, 100)
+  } catch { return [] }
+}
+
+function persistStrategy(strategy: SavedStrategy): void {
+  const current = readSavedStrategies().filter(item => item.id !== strategy.id)
+  window.localStorage.setItem(STRATEGY_STORAGE_KEY, JSON.stringify([...current, strategy].slice(-100)))
+}
+
 export function registerCustomStudy(study: SavedCustomStudy): void {
   const calculate = compileFormula(study.formula)
   const descriptor: IndicatorDescriptor = {
@@ -105,6 +134,11 @@ export function ResearchPanel({ chart, bars, revision }: {
   const [result, setResult] = useState<BacktestResult | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [savedStudies, setSavedStudies] = useState<SavedCustomStudy[]>(readSavedCustomStudies)
+  const [selectedStudy, setSelectedStudy] = useState('')
+  const [strategyName, setStrategyName] = useState('EMA 9/21 crossover')
+  const [savedStrategies, setSavedStrategies] = useState<SavedStrategy[]>(readSavedStrategies)
+  const [selectedStrategy, setSelectedStrategy] = useState('')
 
   function addStudy() {
     try {
@@ -113,10 +147,57 @@ export function ResearchPanel({ chart, bars, revision }: {
       registerCustomStudy(study)
       chart.addIndicator(study.id)
       persistCustomStudy(study)
+      setSavedStudies(readSavedCustomStudies())
+      setSelectedStudy(study.id)
       setError('Added ' + study.name + ' to the active chart')
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to add indicator')
     }
+  }
+
+  function addSavedStudy() {
+    try {
+      if (!chart) throw new Error('Chart is not ready')
+      const study = savedStudies.find(item => item.id === selectedStudy)
+      if (!study) throw new Error('Choose a saved study first')
+      registerCustomStudy(study)
+      chart.addIndicator(study.id)
+      setError('Added saved study ' + study.name)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to add saved study')
+    }
+  }
+
+  function saveStrategy() {
+    try {
+      const cleanName = strategyName.trim().slice(0, 48)
+      if (!cleanName) throw new Error('Give the strategy a name')
+      compileFormula(entry)
+      compileFormula(exit)
+      const strategy: SavedStrategy = {
+        id: 'tt-strategy-' + hash(cleanName + ':' + entry + ':' + exit),
+        name: cleanName,
+        entry: entry.trim(),
+        exit: exit.trim(),
+        savedAt: new Date().toISOString(),
+      }
+      persistStrategy(strategy)
+      setSavedStrategies(readSavedStrategies())
+      setSelectedStrategy(strategy.id)
+      setError('Saved strategy ' + cleanName + ' in this browser')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to save strategy')
+    }
+  }
+
+  function loadStrategy() {
+    const strategy = savedStrategies.find(item => item.id === selectedStrategy)
+    if (!strategy) return
+    setStrategyName(strategy.name)
+    setEntry(strategy.entry)
+    setExit(strategy.exit)
+    setResult(null)
+    setError('Loaded strategy ' + strategy.name)
   }
 
   function runBacktest() {
@@ -158,11 +239,26 @@ export function ResearchPanel({ chart, bars, revision }: {
             <label>Line colour<input type="color" value={color} onChange={event => setColor(event.target.value)} /></label>
             <button type="button" onClick={addStudy} disabled={!chart || bars.length === 0}>Add to chart</button>
           </div>
+          {savedStudies.length > 0 && <div className="research-inline">
+            <label>Saved studies<select value={selectedStudy} onChange={event => setSelectedStudy(event.target.value)}>
+              <option value="">Choose saved study</option>
+              {savedStudies.map(study => <option key={study.id} value={study.id}>{study.name}</option>)}
+            </select></label>
+            <button type="button" onClick={addSavedStudy} disabled={!chart || !selectedStudy}>Add saved</button>
+          </div>}
           <small>Fields: open, high, low, close, volume, hl2, hlc3, ohlc4. Functions: sma, ema, rsi, atr, highest, lowest, crossover, crossunder, abs, min, max, nz.</small>
         </div>
         <div className="research-card">
           <h3>Long-only strategy backtest</h3>
           <p>Signals are evaluated at candle close and filled at the next candle open. Open positions close on the final loaded bar.</p>
+          <label>Strategy name<input value={strategyName} maxLength={48} onChange={event => setStrategyName(event.target.value)} /></label>
+          {savedStrategies.length > 0 && <div className="research-inline">
+            <label>Saved strategies<select value={selectedStrategy} onChange={event => setSelectedStrategy(event.target.value)}>
+              <option value="">Choose saved strategy</option>
+              {savedStrategies.map(strategy => <option key={strategy.id} value={strategy.id}>{strategy.name}</option>)}
+            </select></label>
+            <button type="button" onClick={loadStrategy} disabled={!selectedStrategy}>Load</button>
+          </div>}
           <label>Entry condition<textarea rows={2} value={entry} onChange={event => setEntry(event.target.value)} /></label>
           <label>Exit condition<textarea rows={2} value={exit} onChange={event => setExit(event.target.value)} /></label>
           <div className="research-fields">
@@ -171,7 +267,10 @@ export function ResearchPanel({ chart, bars, revision }: {
             <label>Commission bps<input type="number" min="0" value={commission} onChange={event => setCommission(event.target.value)} /></label>
             <label>Slippage bps<input type="number" min="0" value={slippage} onChange={event => setSlippage(event.target.value)} /></label>
           </div>
-          <button type="button" onClick={runBacktest} disabled={busy || bars.length < 3}>{busy ? 'Running…' : 'Run backtest'}</button>
+          <div className="research-inline">
+            <button type="button" onClick={saveStrategy}>Save strategy</button>
+            <button type="button" onClick={runBacktest} disabled={busy || bars.length < 3}>{busy ? 'Running…' : 'Run backtest'}</button>
+          </div>
           {result && <div className="backtest-results">
             <div><span>Final capital</span><strong>₹{currency(result.finalCapital)}</strong></div>
             <div><span>Total return</span><strong>{result.totalReturnPct.toFixed(2)}%</strong></div>
