@@ -100,3 +100,4 @@ The chart PR's CI passed TypeScript checks, unit tests, production build and all
 - [Architecture](docs/ARCHITECTURE.md)
 - [Data contracts and quality rules](docs/DATA_CONTRACTS.md)
 - [Local integration test plan](docs/LOCAL_TEST_PLAN.md)
+- [Advanced workstation features and data limits](docs/ADVANCED_FEATURES.md)
