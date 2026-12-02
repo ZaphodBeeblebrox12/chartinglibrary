@@ -149,3 +149,24 @@ Useful commands:
 The chart PR CI passed TypeScript, unit tests, production build and all five Playwright browser smoke tests. The Options Dashboard PR CI passed backend compilation/unit tests, frontend typecheck/build and replay/freshness regression tests.
 
 Those automated tests do not connect to your copied SQLite file, Windows environment, live Angel One session, Binance/OKX sockets or Biquote provider. The checks above are still required before declaring the complete local integration verified.
+
+
+## 13. Verify advanced workstation features
+
+- Toggle crosshair, viewport, symbol, timeframe, chart type and drawing links. Verify only the selected channels synchronize across chart cells.
+- Save a named workspace with a multi-chart grid and link settings, reload it, and verify the grid and selected link channels restore.
+- Enable Market Profile on an Indian underlying chart with intraday bars. Check the 09:15–15:30 IST session, 30-minute TPO periods, POC/value area and initial balance.
+- Enable Volume Profile only on a feed with valid volume. Confirm the UI identifies that OHLCV range allocation is approximate and does not label bar-direction colouring as bid/ask delta.
+- Confirm the Footprint control remains unavailable until a trade-by-trade tape with aggressor-side classification is integrated.
+- Start replay, pause, step backward/forward, seek and change speed. Confirm new live bar updates for that cell are suppressed while replay is active, then stop replay and verify the cell resumes live updates.
+- Create a custom study with a simple formula such as sma(close, 20), add it to the chart, refresh the browser and confirm the saved definition is registered again.
+- Try valid formula functions (SMA, EMA, RSI, ATR, highest/lowest and cross functions) and invalid syntax/property access. Confirm invalid formulas show an error and arbitrary JavaScript does not execute.
+- Run a backtest on a date with enough bars. Confirm entry and exit fills occur at the next bar open, costs affect PnL, and results clearly state they use only loaded bars and a long-only model.
+- Run the cross-market screener. Confirm it ranks only returned data, labels Binance/Biquote provenance distinctly, and does not treat the 5-minute window change as full-session return.
+- Create a server-side alert on a supported Indian underlying symbol. Confirm it survives a browser refresh and appears in the Options Dashboard alert database; pause/resume/delete it and verify each action.
+- Trigger a test rule with live or controlled candle data. Confirm the backend writes a history event while the chart browser is closed, then confirm the UI displays it when reopened. Browser push notifications require the chart UI to be open and browser permission granted.
+- Confirm server alert metrics are only offered for supported NSE/BSE/MCX tick-built underlyings. Options sampled observations, Binance/OKX and Biquote remain on browser-local alerts in this version.
+
+## 14. Advanced-feature verification boundary
+
+Automated CI confirms compile/typecheck, formula/backtest unit cases, current backend unit tests and the existing Playwright smoke tests. It does not fully exercise every new panel against the user's local SQLite copy or live feeds. In particular, validate that the local backend is tracking the requested symbols, candle history is present, the alert database is writable, and the browser is receiving the expected /ws stream before relying on alerts or replay.
